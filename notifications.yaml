@@ -1,6 +1,7 @@
 mode: parallel
+max: 30
 blueprint:
-  name: 🔔 Notifications (Version 2.1.9)
+  name: 🔔 Notifications (Version 2.1.10)
   source_url: https://github.com/mb901/t-house-blueprints/blob/main/notifications.yaml
   homeassistant:
     min_version: 2024.06.0
@@ -9,7 +10,7 @@ blueprint:
   description: >-
     <div>
       <h2>🔔 Notifications</h2>
-      <b>Version 2.1.9</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
+      <b>Version 2.1.10</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
       </div>
       <br>
 
@@ -45,6 +46,10 @@ blueprint:
 
       <details>
       <summary>Expand/collapse changelog</summary>
+
+      ### Version 2.1.10
+      - Fixed: a disabled Entity Watch no longer ends the wait when the watched entity reaches `State to Watch`
+      - Changed: up to 30 parallel runs (was 10)
 
       ### Version 2.1.9
       - Fixed: `clear_notification` is sent with the same Android priority (`priority: high`, `ttl: 0`) as the notification when High Priority Mode is on
@@ -1437,6 +1442,7 @@ sequence:
                 to: !input watched_entity_state
                 for:
                   seconds: 0
+                enabled: "{{ watched_entity_enable }}"
               - platform: state
                 entity_id: !input watched_entity
                 to: ~
@@ -1469,6 +1475,7 @@ sequence:
                 to: !input watched_entity_state
                 for:
                   seconds: 0
+                enabled: "{{ watched_entity_enable }}"
               - platform: state
                 entity_id: !input watched_entity
                 to: ~
