@@ -1,6 +1,6 @@
 mode: parallel
 blueprint:
-  name: 🔔 Notifications (Version 2.1.8)
+  name: 🔔 Notifications (Version 2.1.9)
   source_url: https://github.com/mb901/t-house-blueprints/blob/main/notifications.yaml
   homeassistant:
     min_version: 2024.06.0
@@ -9,7 +9,7 @@ blueprint:
   description: >-
     <div>
       <h2>🔔 Notifications</h2>
-      <b>Version 2.1.8</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
+      <b>Version 2.1.9</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
       </div>
       <br>
 
@@ -45,6 +45,10 @@ blueprint:
 
       <details>
       <summary>Expand/collapse changelog</summary>
+
+      ### Version 2.1.9
+      - Fixed: `clear_notification` is sent with the same Android priority (`priority: high`, `ttl: 0`) as the notification when High Priority Mode is on
+      - Fixed: camera attachment no longer fails (`NoneType has no len()`) when the camera has no `entity_picture` (e.g. unavailable)
 
       ### Version 2.1.8
       - Fixed: Leaving `State to Watch` empty now clears the notification on any state change of the watched entity
@@ -1119,7 +1123,7 @@ sequence:
       attachment_camera_entity: "{{ iif(field_attachment_camera_entity is defined, field_attachment_camera_entity, script_attachment_camera_entity) }}"
       camera_image_url: >-
         {% if (attachment_camera_entity|length) %}
-          {% if (state_attr(attachment_camera_entity,'entity_picture')|length) %}
+          {% if ((state_attr(attachment_camera_entity,'entity_picture') or '')|length) %}
             {{state_attr(attachment_camera_entity,'entity_picture')}}
           {% else %}
             {{"/api/camera_proxy/{id}".format(id=attachment_camera_entity)}}
@@ -1549,8 +1553,10 @@ sequence:
             - service: "{{ repeat.item }}"
               data:
                 message: "clear_notification"
-                data:
-                  tag: "{{ tag }}"
+                data: >-
+                  {{ dict({'tag': tag}, **({'priority': 'high', 'ttl': 0}
+                  if android_high_priority and 'APPLE' not in (device_attr(filtered_devices[repeat.index - 1], 'manufacturer') | string | upper)
+                  else {})) }}
 
   ##############################
   # Return user response
