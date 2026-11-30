@@ -1,16 +1,16 @@
 mode: parallel
 max: 30
 blueprint:
-  name: 🔔 Notifications (Version 2.1.10)
+  name: 🔔 Notifications (Version 2.1.11)
   source_url: https://github.com/mb901/t-house-blueprints/blob/main/notifications.yaml
   homeassistant:
-    min_version: 2024.06.0
+    min_version: 2024.10.0
   domain: script
   author: samuelthng/t-house-blueprints
   description: >-
     <div>
       <h2>🔔 Notifications</h2>
-      <b>Version 2.1.10</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
+      <b>Version 2.1.11</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
       </div>
       <br>
 
@@ -46,6 +46,11 @@ blueprint:
 
       <details>
       <summary>Expand/collapse changelog</summary>
+
+      ### Version 2.1.11
+      - Fixed: payloads are built for the devices actually notified, so iOS and Android devices no longer get each other's payload when zone filtering removes a device
+      - Added: `field_watched_entity_enable` is now a declared field, visible in the UI when calling the script
+      - Changed: current syntax (`action:` instead of `service:`, `trigger:` instead of `platform:`); requires Home Assistant 2024.10
 
       ### Version 2.1.10
       - Fixed: a disabled Entity Watch no longer ends the wait when the watched entity reaches `State to Watch`
@@ -927,7 +932,7 @@ fields:
   #   description: "Override actions for this option."
   #   example: >-
   #     - alias: This is an example action
-  #       service: homeassistant.check_config
+  #       action: homeassistant.check_config
   #   default: !input confirm_action
   #   selector:
   #     action:
@@ -944,7 +949,7 @@ fields:
   #   description: "Override actions for this option."
   #   example: >-
   #     - alias: This is an example action
-  #       service: homeassistant.check_config
+  #       action: homeassistant.check_config
   #   default: !input dismiss_action
   #   selector:
   #     action:
@@ -961,7 +966,7 @@ fields:
   #   description: "Override actions for this option."
   #   example: >-
   #     - alias: This is an example action
-  #       service: homeassistant.check_config
+  #       action: homeassistant.check_config
   #   default: !input option_three_action
   #   selector:
   #     action:
@@ -1003,7 +1008,7 @@ fields:
   #   description: "Override timeout action."
   #   example: >-
   #     - alias: This is an example action
-  #       service: homeassistant.check_config
+  #       action: homeassistant.check_config
   #   default: !input timeout_action
   #   selector:
   #     action:
@@ -1020,6 +1025,14 @@ fields:
     description: "Override clearing notifications on all devices when any device responds to the notification."
     example: !input clear_on_response
     default: !input clear_on_response
+    selector:
+      boolean:
+
+  field_watched_entity_enable:
+    name: "🔄 Enable Entity Watch"
+    description: "Override watching the entity set in the script: the notification is removed when it changes state (or reaches `State to Watch`)."
+    example: !input watched_entity_enable
+    default: !input watched_entity_enable
     selector:
       boolean:
 
@@ -1223,7 +1236,7 @@ sequence:
         {{ devices.data }}
      
 
-  # - service: persistent_notification.create
+  # - action: persistent_notification.create
   #   data:
   #     title: "Zone Filtering Debug Info"
   #     message: "{{ debug_info }}"
@@ -1348,7 +1361,7 @@ sequence:
       notification_data: >-
         {% set notifications = namespace(data=[])%}
         {% set memo = namespace(data={})%}
-        {% for device in notify_device %}
+        {% for device in filtered_devices %}
           {% set apple_device = 'APPLE' in (device_attr(device, "manufacturer")|upper) %}
           {% set memo_key = 'APPLE' if apple_device else 'ANDROID' %}
           {% if not memo_key in memo.data %}
@@ -1401,7 +1414,7 @@ sequence:
     repeat:
       for_each: "{{ notify_service }}"
       sequence:
-        - service: "{{ repeat.item }}"
+        - action: "{{ repeat.item }}"
           data:
             title: "{{ title }}"
             message: "{{ message }}"
@@ -1421,29 +1434,29 @@ sequence:
         sequence:
           - alias: "Awaiting response with timeout…"
             wait_for_trigger:
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_action
                 event_data:
                   action: "{{ first_option }}"
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_action
                 event_data:
                   action: "{{ second_option }}"
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_action
                 event_data:
                   action: "{{ third_option }}"
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_cleared
                 event_data:
                   tag: "{{ tag }}"
-              - platform: state
+              - trigger: state
                 entity_id: !input watched_entity
                 to: !input watched_entity_state
                 for:
                   seconds: 0
                 enabled: "{{ watched_entity_enable }}"
-              - platform: state
+              - trigger: state
                 entity_id: !input watched_entity
                 to: ~
                 enabled: "{{ watched_entity_enable and (script_watched_entity_state | default('', true) | string | length) == 0 }}"
@@ -1454,29 +1467,29 @@ sequence:
         sequence:
           - alias: "Awaiting response indefinitely…"
             wait_for_trigger:
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_action
                 event_data:
                   action: "{{ first_option }}"
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_action
                 event_data:
                   action: "{{ second_option }}"
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_action
                 event_data:
                   action: "{{ third_option }}"
-              - platform: event
+              - trigger: event
                 event_type: mobile_app_notification_cleared
                 event_data:
                   tag: "{{ tag }}"
-              - platform: state
+              - trigger: state
                 entity_id: !input watched_entity
                 to: !input watched_entity_state
                 for:
                   seconds: 0
                 enabled: "{{ watched_entity_enable }}"
-              - platform: state
+              - trigger: state
                 entity_id: !input watched_entity
                 to: ~
                 enabled: "{{ watched_entity_enable and (script_watched_entity_state | default('', true) | string | length) == 0 }}"
@@ -1557,7 +1570,7 @@ sequence:
       - repeat:
           for_each: "{{ notify_service }}"
           sequence:
-            - service: "{{ repeat.item }}"
+            - action: "{{ repeat.item }}"
               data:
                 message: "clear_notification"
                 data: >-
