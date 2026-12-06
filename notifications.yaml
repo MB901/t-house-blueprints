@@ -1,7 +1,7 @@
 mode: parallel
 max: 30
 blueprint:
-  name: 🔔 Notifications (Version 2.1.11)
+  name: 🔔 Notifications (Version 2.1.12)
   source_url: https://github.com/mb901/t-house-blueprints/blob/main/notifications.yaml
   homeassistant:
     min_version: 2024.10.0
@@ -10,7 +10,7 @@ blueprint:
   description: >-
     <div>
       <h2>🔔 Notifications</h2>
-      <b>Version 2.1.11</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
+      <b>Version 2.1.12</b> | 🔗 <a href="https://github.com/samuelthng/t-house-blueprints/blob/main/notifications.yaml" target="_blank">Github Link</a> | 💬 <a href="https://community.home-assistant.io/t/notifications-actionable-mobile-notifications-script-with-optional-timeout-feature-and-camera-snapshots-works-with-ios-android/551552" target="_blank">Community Post</a>
       </div>
       <br>
 
@@ -46,6 +46,9 @@ blueprint:
 
       <details>
       <summary>Expand/collapse changelog</summary>
+
+      ### Version 2.1.12
+      - Added: `field_tag` overrides the notification tag when calling the script, so an automation can clear that notification later (`message: clear_notification` with the same tag)
 
       ### Version 2.1.11
       - Fixed: payloads are built for the devices actually notified, so iOS and Android devices no longer get each other's payload when zone filtering removes a device
@@ -1036,6 +1039,14 @@ fields:
     selector:
       boolean:
 
+  field_tag:
+    name: "🏷️ Tag"
+    description: "Override the tag of the notification. Use a fixed tag to clear this notification later from an automation (`message: clear_notification`). Leave empty to use the script's tag, or a unique tag per run."
+    example: !input tag
+    default: !input tag
+    selector:
+      text:
+
   field_target:
     name: "🎯 Send the notification to"
     description: "Override the target of the notification."
@@ -1076,7 +1087,8 @@ sequence:
       notification_link: "{{ iif(field_notification_link is defined, field_notification_link, script_notification_link) }}"
 
       # [Tag]
-      custom_tag: !input tag # No need for manual definition anymore, treat existing definitions as custom tags.
+      script_tag: !input tag # No need for manual definition anymore, treat existing definitions as custom tags.
+      custom_tag: "{{ iif(field_tag is defined and (field_tag|length), field_tag, script_tag) }}"
       tag: "{{ iif(custom_tag|length, custom_tag, (this.entity_id ~ '-' ~ context.id)) | truncate(64, killwords=True, end='', leeway=0) }}"
 
       # [Grouping]
